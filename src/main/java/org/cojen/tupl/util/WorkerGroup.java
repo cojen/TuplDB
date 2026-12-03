@@ -111,8 +111,7 @@ public abstract class WorkerGroup {
 
         @Override
         public Worker tryEnqueue(Worker.Task task) {
-            mWorker.tryEnqueue(task);
-            return mWorker;
+            return mWorker.tryEnqueue(task) ? mWorker : null;
         }
 
         @Override
