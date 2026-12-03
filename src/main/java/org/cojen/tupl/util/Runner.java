@@ -115,7 +115,10 @@ public final class Runner extends AbstractExecutorService {
 
     @Override
     public void execute(Runnable task) {
+        Objects.requireNonNull(task);
+
         Loop ready;
+
         synchronized (this) {
             ready = mReady;
             if (ready == null) {
@@ -130,6 +133,7 @@ public final class Runner extends AbstractExecutorService {
                 ready.mTask = task;
             }
         }
+
         Parker.unpark(ready);
     }
 
