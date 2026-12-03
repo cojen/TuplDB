@@ -275,6 +275,10 @@ public final class Runner extends AbstractExecutorService {
                     if (task != null) {
                         continue outer;
                     }
+                    if (isInterrupted()) {
+                        // Clear interrupt status.
+                        Thread.interrupted();
+                    }
                     timeout = end - System.nanoTime();
                 } while (timeout > 0);
 
