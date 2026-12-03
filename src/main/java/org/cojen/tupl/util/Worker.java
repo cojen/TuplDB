@@ -111,7 +111,14 @@ public class Worker {
      * Attempt to enqueue a task without blocking. When the task object is enqueued, it must
      * not be used again for any other tasks.
      *
-     * @return false if queue is full and task wasn't enqueued
+     * <p>Note: If the given task isn't null, then an exception is only likely to be thrown
+     * from this method when the background thread cannot be created. When this happens, the
+     * task will have been enqueued, but it won't be executed until after another enqueue
+     * succeeds. If the queue is also full, no other enqueue can succeed, and so the worker is
+     * unusable.
+     *
+     * @return false if the queue is full and task wasn't enqueued
+     * @throws NullPointerException if the task is null
      */
     public boolean tryEnqueue(Task task) {
         if (task == null) {
@@ -142,13 +149,15 @@ public class Worker {
             }
 
             if (state == THREAD_NONE) {
+                // Note: A plain write is intentional. As per the docs, enqueues aren't
+                // thread-safe, and making this be a compareAndSet won't make it be
+                // thread-safe. The park behavior only works with one thread calling enqueue.
                 mThreadState = THREAD_RUNNING;
                 Thread t;
                 try {
                     t = mThreadFactory.newThread(this::runTasks);
                     t.start();
                 } catch (Throwable e) {
-                    cSizeHandle.getAndAdd(this, -1);
                     mThreadState = THREAD_NONE;
                     throw e;
                 }
@@ -168,6 +177,14 @@ public class Worker {
     /**
      * Enqueue a task, blocking if necessary until space is available. When the task object is
      * enqueued, it must not be used again for any other tasks.
+     *
+     * <p>Note: If the given task isn't null, then an exception is only likely to be thrown
+     * from this method when the background thread cannot be created. When this happens, the
+     * task will have been enqueued, but it won't be executed until after another enqueue
+     * succeeds. If the queue is also full, no other enqueue can succeed, and so the worker is
+     * unusable.
+     *
+     * @throws NullPointerException if the task is null
      */
     public void enqueue(Task task) {
         while (!tryEnqueue(task)) {
