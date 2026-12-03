@@ -128,9 +128,14 @@ public abstract class Clutch extends Latch {
 
         int slot = mContendedSlot;
         if (slot >= 0) {
-            if (!getPack().tryUnregisterExclusiveNanos(slot, this, nanosTimeout)) {
+            try {
+                if (!getPack().tryUnregisterExclusiveNanos(slot, this, nanosTimeout)) {
+                    super.releaseExclusive();
+                    return false;
+                }
+            } catch (InterruptedException e) {
                 super.releaseExclusive();
-                return false;
+                throw e;
             }
             mContendedSlot = -1;
         }
@@ -153,7 +158,12 @@ public abstract class Clutch extends Latch {
         super.acquireExclusiveInterruptibly();
         int slot = mContendedSlot;
         if (slot >= 0) {
-            getPack().tryUnregisterExclusiveNanos(slot, this, -1);
+            try {
+                getPack().tryUnregisterExclusiveNanos(slot, this, -1);
+            } catch (InterruptedException e) {
+                super.releaseExclusive();
+                throw e;
+            }
             mContendedSlot = -1;
         }
     }
@@ -232,7 +242,7 @@ public abstract class Clutch extends Latch {
                 }
             } else {
                 long start = System.nanoTime();
-                int result = acquireSharedUncontendedNanos(nanosTimeout);
+                int result = super.acquireSharedUncontendedNanos(nanosTimeout);
                 if (result > 0) {
                     break doAcquire;
                 } else if (result == 0) {
