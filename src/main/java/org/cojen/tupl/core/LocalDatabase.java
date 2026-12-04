@@ -1619,7 +1619,26 @@ public final class LocalDatabase implements Database {
                         // Must wait for durability confirmation before performing actions
                         // below which cannot be easily rolled back. No global latches or locks
                         // are held while waiting.
-                        txn.mRedo.txnCommitSync(commitPos);
+                        while (true) {
+                            boolean interrupted = false;
+                            try {
+                                txn.mRedo.txnCommitSync(commitPos);
+                                break;
+                            } catch (ConfirmationInterruptedException e) {
+                                interrupted = true;
+                                if (mEventListener != null) {
+                                    mEventListener.notify
+                                      (EventType.REPLICATION_WARNING,
+                                      "Index deletion confirmation interrupted: id=%1$d, name=%2$s",
+                                       tree.mId, tree.nameString());
+                                }
+                                Thread.yield();
+                            } finally {
+                                if (interrupted) {
+                                    Thread.currentThread().interrupt();
+                                }
+                            }
+                        }
                     }
                 }
 

@@ -3303,7 +3303,12 @@ public class BTreeCursor extends CoreValueAccessor implements Cursor {
                         break splitCheck;
                     }
                 }
-                node = mTree.finishSplit(leaf, node);
+                try {
+                    node = mTree.finishSplit(leaf, node);
+                } catch (Throwable e) {
+                    shared.release();
+                    throw e;
+                }
             }
         }
 

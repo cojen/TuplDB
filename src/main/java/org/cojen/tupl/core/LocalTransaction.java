@@ -572,13 +572,18 @@ public final class LocalTransaction extends Locker implements CoreTransaction {
             parentScope.mLockTimeoutNanos = mLockTimeoutNanos;
             parentScope.mHasState = mHasState;
 
-            mLockMode = LockMode.UPGRADABLE_READ;
-
             UndoLog undo = mUndoLog;
             if (undo != null) {
                 parentScope.mSavepoint = mSavepoint;
-                mSavepoint = undo.scopeEnter();
+                try {
+                    mSavepoint = undo.scopeEnter();
+                } catch (Throwable e) {
+                    super.scopeExit();
+                    throw e;
+                }
             }
+
+            mLockMode = LockMode.UPGRADABLE_READ;
 
             // Scope and commit states are set upon first actual use of this scope.
             mHasState &= ~(HAS_SCOPE | HAS_COMMIT);
