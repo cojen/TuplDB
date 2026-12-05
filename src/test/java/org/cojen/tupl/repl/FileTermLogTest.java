@@ -19,6 +19,7 @@ package org.cojen.tupl.repl;
 
 import java.io.File;
 import java.io.FileOutputStream;
+import java.io.InterruptedIOException;
 import java.io.IOException;
 
 import java.nio.channels.ClosedByInterruptException;
@@ -1295,5 +1296,113 @@ public class FileTermLogTest {
         public String toString() {
             return mRanges.toString();
         }
+    }
+
+    @Test
+    public void abandonedWaitTimeout() throws Exception {
+        abandonedWait(false);
+    }
+
+    @Test
+    public void abandonedWaitInterrupt() throws Exception {
+        abandonedWait(true);
+    }
+
+    /**
+     * A thread which stops waiting (timeout or interrupt) must not leave its reusable waiter
+     * enqueued. Otherwise, the next wait changes the position of an enqueued waiter, which
+     * corrupts the ordering of the queue and prevents other waiters from being notified.
+     */
+    private void abandonedWait(boolean interrupt) throws Exception {
+        final Thread main = Thread.currentThread();
+
+        LogWriter writer = mLog.openWriter(0);
+        write(writer, new byte[200]);
+
+        class Waiter extends Thread {
+            final long mPosition;
+            volatile long mResult;
+
+            Waiter(long position) {
+                mPosition = position;
+            }
+
+            @Override
+            public void run() {
+                try {
+                    mResult = mLog.waitForCommit(mPosition, -1);
+                } catch (Exception e) {
+                    mResult = Long.MIN_VALUE;
+                }
+            }
+
+            Waiter begin() throws Exception {
+                setDaemon(true);
+                TestUtils.startAndWaitUntilBlocked(this, FileTermLog.class, "waitForCommit");
+                // Blocking on a latch also looks like waiting, so give it time to enqueue.
+                Thread.sleep(50);
+                return this;
+            }
+        }
+
+        // The first waiter becomes the root of the priority queue.
+        Waiter w10 = new Waiter(10).begin();
+
+        // This thread's waiter is queued after the root, and then it's abandoned.
+        if (interrupt) {
+            main.interrupt();
+            try {
+                mLog.waitForCommit(20, -1);
+                fail();
+            } catch (InterruptedIOException e) {
+                // Expected.
+            }
+            assertFalse(main.isInterrupted());
+        } else {
+            assertEquals(-2, mLog.waitForCommit(20, TimeUnit.MILLISECONDS.toNanos(10)));
+        }
+
+        // These waiters were queued after the abandoned one, and so they're beneath it.
+        Waiter w30 = new Waiter(30).begin();
+        Waiter w40 = new Waiter(40).begin();
+        Waiter w50 = new Waiter(50).begin();
+
+        var driver = new Thread(() -> {
+            try {
+                // Wait for this thread to block in its second wait, and then enqueue a
+                // waiter which ends up as the last element in the queue.
+                while (main.getState() == Thread.State.RUNNABLE) {
+                    Thread.sleep(1);
+                }
+                Thread.sleep(50);
+                Waiter w100 = new Waiter(100).begin();
+
+                mLog.commit(60);
+
+                // All waiters up to position 60 must be notified.
+                for (Waiter w : new Waiter[] {w10, w30, w40, w50}) {
+                    w.join(5000);
+                }
+
+                // Release this thread and the last waiter.
+                mLog.commit(200);
+                w100.join(5000);
+            } catch (Exception e) {
+                // Test will fail later.
+            }
+        });
+
+        driver.start();
+
+        // The second wait reuses this thread's waiter, but with a different position.
+        assertEquals(200, mLog.waitForCommit(150, -1));
+        driver.join();
+
+        for (Waiter w : new Waiter[] {w10, w30, w40, w50}) {
+            assertFalse("position " + w.mPosition, w.isAlive());
+            assertEquals(60, w.mResult);
+        }
+
+        writer.release();
     }
 }

@@ -587,6 +587,7 @@ final class FileTermLog extends Latch implements TermLog {
                 Parker.parkNanos(waiter, nanosTimeout);
             }
             if (Thread.interrupted()) {
+                abandonWaiter(cwaiter);
                 throw new InterruptedIOException();
             }
             long commitPosition = cwaiter.mAppliablePosition;
@@ -599,8 +600,32 @@ final class FileTermLog extends Latch implements TermLog {
             if (nanosTimeout == 0
                 || (nanosTimeout > 0 && (nanosTimeout = endNanos - System.nanoTime()) <= 0))
             {
+                abandonWaiter(cwaiter);
                 return WAIT_TIMEOUT;
             }
+        }
+    }
+
+    /**
+     * Called by a thread which stopped waiting (interrupt or timeout) before its CommitWaiter
+     * was dispatched. The waiter is retired such that it will never be reused, because
+     * CommitWaiter instances are ordered by their mutable position field. Reusing an instance
+     * which is still enqueued would corrupt the ordering of the mCommitTasks priority queue,
+     * which can cause other waiters to never be notified. The waiter is also removed from the
+     * queue, to avoid a stale notification later.
+     */
+    private void abandonWaiter(CommitWaiter cwaiter) {
+        cLocalWaiter.remove();
+
+        // If a commit already dequeued the waiter, then the removal does nothing. Waiters are
+        // notified while the shared latch is held, and so any notification in progress has
+        // finished by the time the exclusive latch is acquired. At worst the thread was
+        // unparked once too often, which is harmless because waiters always re-check.
+        acquireExclusive();
+        try {
+            mCommitTasks.remove(cwaiter);
+        } finally {
+            releaseExclusive();
         }
     }
 
