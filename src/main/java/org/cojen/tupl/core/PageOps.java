@@ -714,13 +714,26 @@ final class PageOps extends DirectPageOps {
                                         byte[] b, int boff, int blen)
     {
         int minLen = Math.min(alen, blen);
-        for (int i=0; i<minLen; i++) {
+        int minLen8 = minLen & ~7;
+        int i = 0;
+
+        for (; i<minLen8; i += 8, aoff += 8) {
+            long av = p_longGetBE(apageAddr, aoff);
+            long bv = Utils.decodeLongBE(b, boff + i);
+            int cmp = Long.compareUnsigned(av, bv);
+            if (cmp != 0) {
+                return cmp;
+            }
+        }
+
+        for (; i<minLen; i++) {
             byte ab = p_byteGet(apageAddr, aoff++);
             byte bb = b[boff + i];
             if (ab != bb) {
                 return (ab & 0xff) - (bb & 0xff);
             }
         }
+
         return alen - blen;
     }
 
@@ -728,13 +741,26 @@ final class PageOps extends DirectPageOps {
                                        final long bpageAddr, int boff, int blen)
     {
         int minLen = Math.min(alen, blen);
-        for (int i=0; i<minLen; i++) {
+        int minLen8 = minLen & ~7;
+        int i = 0;
+
+        for (; i<minLen8; i += 8, aoff += 8, boff += 8) {
+            long av = p_longGetBE(apageAddr, aoff);
+            long bv = p_longGetBE(bpageAddr, boff);
+            int cmp = Long.compareUnsigned(av, bv);
+            if (cmp != 0) {
+                return cmp;
+            }
+        }
+
+        for (; i<minLen; i++) {
             byte ab = p_byteGet(apageAddr, aoff++);
             byte bb = p_byteGet(bpageAddr, boff++);
             if (ab != bb) {
                 return (ab & 0xff) - (bb & 0xff);
             }
         }
+
         return alen - blen;
     }
 
