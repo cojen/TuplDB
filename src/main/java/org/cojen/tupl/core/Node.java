@@ -602,6 +602,9 @@ final class Node extends Clutch implements DatabaseAccess {
         // Create a child node and copy this root node state into it. Then update this
         // root node to point to new and split child nodes. New root is always an internal node.
 
+        // Allocate early in case an exception is thrown.
+        var lock = new CursorFrame();
+
         LocalDatabase db = mGroup.mDatabase;
         Node child = db.allocDirtyNode();
         db.nodeMapPut(child);
@@ -658,8 +661,8 @@ final class Node extends Clutch implements DatabaseAccess {
         searchVecStart(searchVecStart);
         searchVecEnd(searchVecStart);
 
-        // Add a parent cursor frame for all left and right node cursors.
-        var lock = new CursorFrame();
+        // Add a parent cursor frame for all left and right node cursors. Note: these methods
+        // can allocate CursorFrames, and if this fails, the latches remain held exclusive.
         addParentFrames(lock, left, 0);
         addParentFrames(lock, right, 2);
 
@@ -4236,6 +4239,9 @@ final class Node extends Clutch implements DatabaseAccess {
     }
 
     private void doRootDelete(BTree tree, Node child, Node stub) throws IOException {
+        // Allocate early in case an exception is thrown.
+        var lock = new CursorFrame();
+
         long oldRootPageAddr = mPageAddr;
 
         if (tree.mDatabase.mFullyMapped) {
@@ -4247,7 +4253,6 @@ final class Node extends Clutch implements DatabaseAccess {
         }
 
         // Lock the last frames, preventing concurrent unbinding of those frames...
-        var lock = new CursorFrame();
         CursorFrame childLastFrame = child.lockLastFrame(lock);
         CursorFrame thisLastFrame = this.lockLastFrame(lock);
 
