@@ -493,4 +493,25 @@ public class LargeValueTest {
 
         assertTrue(ix.verify(new VerificationObserver(), 0));
     }
+
+    @Test
+    public void testFragmentRollback2() throws Exception {
+        // Regression test. Updating a non-fragmented value with a fragmented value of the same
+        // size (when fragment encoding is applied) shouldn't corrupt the encoded value. The
+        // condition which exposed the bug only happens during transaction rollback.
+
+        Index ix = mDb.openIndex("test");
+
+        byte[] key = "hello".getBytes();
+        byte[] large = new byte[8192];
+
+        for (int len = 1; len <= 100; len++) {
+            ix.store(null, key, large);
+            Transaction txn = mDb.newTransaction();
+            ix.store(txn, key, new byte[len]);
+            ix.delete(txn, key);
+            txn.reset();
+            fastAssertArrayEquals(large, ix.load(null, key));
+        }
+    }
 }

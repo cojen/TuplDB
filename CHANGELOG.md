@@ -3,6 +3,7 @@ Changelog
 
 v1.9.2
 ------
+* Fixed a case in which a fragmented value becomes corrupt when a transaction rolls back.
 * Fixed incorrect latch release handling when an exception is thrown in a few cases.
 * Fixed handling of transaction id wraparound, although this is extremely rare.
 

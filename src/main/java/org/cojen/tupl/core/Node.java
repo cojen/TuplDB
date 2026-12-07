@@ -3552,7 +3552,7 @@ final class Node extends Clutch implements DatabaseAccess {
         final int start;
         final int keyLen;
         final int garbage;
-        quick: {
+        {
             int loc;
             start = loc = p_ushortGetLE(pageAddr, searchVecStart + pos);
             loc += keyLengthAtLoc(pageAddr, loc);
@@ -3584,33 +3584,41 @@ final class Node extends Clutch implements DatabaseAccess {
             }
 
             final int valueLen = value.length;
-            if (valueLen > len) {
-                // Old entry is too small, and so it becomes garbage.
-                // TODO: Try to extend the length instead of creating garbage.
-                keyLen = valueHeaderLoc - start;
-                garbage = garbage() + loc + len - start;
-                break quick;
-            }
 
-            if (valueLen == len) {
-                // Quick copy with no garbage created.
+            if (valueLen <= len) quick: {
+                if (valueLen < len) {
+                    // New entry is smaller, so some space is freed.
+                    int valueLoc = copyToLeafValue(pageAddr, vfrag, value, valueHeaderLoc);
+                    spaceFreed(valueLoc + valueLen, loc + len);
+                    return;
+                }
+
+                // Attempt a quick copy with no garbage created.
+
                 if (valueLen == 0) {
                     // Ensure ghost is replaced.
                     p_bytePut(pageAddr, valueHeaderLoc, 0);
-                } else {
-                    p_copy(value, 0, pageAddr, loc, valueLen);
-                    if (vfrag != 0) {
-                        p_bytePut(pageAddr, valueHeaderLoc,
-                                  p_byteGet(pageAddr, valueHeaderLoc) | vfrag);
-                    }
+                    return;
                 }
-            } else {
-                // New entry is smaller, so some space is freed.
-                int valueLoc = copyToLeafValue(pageAddr, vfrag, value, valueHeaderLoc);
-                spaceFreed(valueLoc + valueLen, loc + len);
+
+                if (vfrag != 0) {
+                    int header = p_byteGet(pageAddr, valueHeaderLoc);
+                    if (header >= 0) {
+                        // The current header doesn't support the 'f' bit. It would need to be
+                        // extended, but there's no room.
+                        break quick;
+                    }
+                    p_bytePut(pageAddr, valueHeaderLoc, header | ENTRY_FRAGMENTED);
+                }
+
+                p_copy(value, 0, pageAddr, loc, valueLen);
+                return;
             }
 
-            return;
+            // Old entry is too small, and so it becomes garbage.
+            // TODO: Try to extend the length instead of creating garbage.
+            keyLen = valueHeaderLoc - start;
+            garbage = garbage() + loc + len - start;
         }
 
         // What follows is similar to createLeafEntry method, except the search
