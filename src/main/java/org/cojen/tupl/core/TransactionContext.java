@@ -331,6 +331,14 @@ final class TransactionContext extends Latch implements Flushable {
     }
 
     void redoRollback(RedoWriter redo, long txnId) throws IOException {
+        redoRollback(redo, txnId, OP_TXN_ROLLBACK);
+    }
+
+    void redoRollbackFinal(RedoWriter redo, long txnId) throws IOException {
+        redoRollback(redo, txnId, OP_TXN_ROLLBACK_FINAL);
+    }
+
+    private void redoRollback(RedoWriter redo, long txnId, byte op) throws IOException {
         // Because rollback can release locks, it must always be flushed like a commit.
         // Otherwise, recovery can deadlock or timeout when attempting to acquire the released
         // locks. Lock releases must always be logged before acquires.
@@ -338,21 +346,7 @@ final class TransactionContext extends Latch implements Flushable {
 
         acquireRedoLatch();
         try {
-            redoWriteTxnOp(redo, OP_TXN_ROLLBACK, txnId);
-            redoWriteTerminator(redo);
-            redoFlushCommit(mode);
-        } finally {
-            releaseRedoLatch();
-        }
-    }
-
-    void redoRollbackFinal(RedoWriter redo, long txnId) throws IOException {
-        // See comments in redoRollback method.
-        DurabilityMode mode = redo.opWriteCheck(DurabilityMode.NO_FLUSH);
-
-        acquireRedoLatch();
-        try {
-            redoWriteTxnOp(redo, OP_TXN_ROLLBACK_FINAL, txnId);
+            redoWriteTxnOp(redo, op, txnId);
             redoWriteTerminator(redo);
             redoFlushCommit(mode);
         } finally {
