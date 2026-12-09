@@ -92,6 +92,12 @@ abstract class RedoWriter extends Latch implements Closeable, Flushable {
     abstract RedoWriter txnRedoWriter();
 
     /**
+     * Returns the number of the checkpoint currently being written into. Access should be
+     * volatile or use the acquire/release mode.
+     */
+    abstract long activeCheckpointNumber();
+
+    /**
      * Returns true if uncheckpointed redo size is at least the given threshold
      */
     abstract boolean shouldCheckpoint(long sizeThreshold);

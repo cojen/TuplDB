@@ -72,7 +72,7 @@ final class ReplController extends ReplWriter {
     private long mCheckpointPos;
     private long mCheckpointTxnId;
 
-    private long mCheckpointNum;
+    private volatile long mCheckpointNum;
 
     ReplController(ReplEngine engine) {
         super(engine, null);
@@ -169,6 +169,11 @@ final class ReplController extends ReplWriter {
     @Override
     public ReplWriter txnRedoWriter() {
         return mTxnRedoWriter;
+    }
+
+    @Override
+    long activeCheckpointNumber() {
+        return mCheckpointNum;
     }
 
     @Override

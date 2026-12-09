@@ -21,7 +21,13 @@ import java.io.File;
 import java.io.RandomAccessFile;
 
 import java.util.*;
+
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ThreadLocalRandom;
+
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicLong;
 import java.util.concurrent.atomic.AtomicReference;
 
 import org.junit.*;
@@ -1346,5 +1352,96 @@ public class RecoverTest {
             byte[] value = ix.load(null, key);
             fastAssertArrayEquals(("value-" + i).getBytes(), value);
         }
+    }
+
+    @Test
+    public void rollbackCheckpoint() throws Exception {
+        for (int i=0; i<100; i++) {
+            if (i > 0) {
+                teardown();
+                createTempDb();
+            }
+            doRollbackCheckpoint();
+        }
+    }
+
+    private void doRollbackCheckpoint() throws Exception {
+        var ex = new AtomicReference<Exception>();
+        var committed = new AtomicLong();
+
+        {
+            Index ix = mDb.openIndex("test");
+
+            for (int i=0; i<8; i++) {
+                ix.store(null, key(i), value(100));
+            }
+
+            mDb.checkpoint();
+
+            var stop = new AtomicBoolean();
+
+            var writer = new Thread(() -> {
+                try {
+                    for (long n = 1;; n++) {
+                        Transaction txn = mDb.newTransaction();
+
+                        for (int i=0; i<8; i++) {
+                            ix.store(txn, key(i), value(n));
+                        }
+
+                        if (n % 2 == 0) {
+                            txn.commit();
+                            committed.set(n);
+                        }
+
+                        txn.reset();
+
+                        if (stop.get()) {
+                            break;
+                        }
+                    }
+                } catch (Exception e) {
+                    ex.set(e);
+                }
+            });
+
+            writer.start();
+            Thread.sleep(5 + ThreadLocalRandom.current().nextInt(30));
+            mDb.checkpoint();
+            Thread.sleep(50);
+            stop.set(true);
+            writer.join();
+            mDb.close();
+
+            if (ex.get() != null) {
+                throw ex.get();
+            }
+        }
+
+        CompletableFuture.runAsync(() -> {
+            try {
+                mDb = reopenTempDatabase(getClass(), mDb, mConfig);
+            } catch (Exception e) {
+                ex.set(e);
+            }
+        }).get(10, TimeUnit.SECONDS);
+
+        if (ex.get() != null) {
+            throw ex.get();
+        }
+
+        Index ix = mDb.openIndex("test");
+
+        for (int i=0; i<8; i++) {
+            fastAssertArrayEquals(value(committed.get()), ix.load(null, key(i)));
+        }
+    }
+
+    private static byte[] key(int i) {
+        return ("key-" + i).getBytes();
+    }
+
+    private static byte[] value(long n) {
+        return n == 0 ? new byte[100] : String.format("%-100d", n).getBytes();
     }
 }

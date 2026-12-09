@@ -160,6 +160,11 @@ class ReplWriter extends RedoWriter {
     }
 
     @Override
+    long activeCheckpointNumber() {
+        return mEngine.mController.activeCheckpointNumber();
+    }
+
+    @Override
     boolean shouldCheckpoint(long sizeThreshold) {
         return false;
     }

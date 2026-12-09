@@ -688,36 +688,75 @@ public final class LocalTransaction extends Locker implements CoreTransaction {
     }
 
     private void doRollbackAll(int hasState) throws IOException {
-        if (hasState != 0) {
-            if ((hasState & HAS_PREPARE) != 0 && tryPreparedRollback()) {
-                return;
+        if (hasState == 0) {
+            UndoLog undo = mUndoLog;
+            if (undo != null) {
+                undo.rollback();
+                mContext.unregister(undo);
+                mUndoLog = null;
             }
+        } else if ((hasState & HAS_PREPARE) != 0 && tryPreparedRollback()) {
+            return;
+        } else {
+            UndoLog undo = mUndoLog;
 
-            if ((hasState & (HAS_SCOPE | HAS_COMMIT)) != 0) {
-                try {
-                    mContext.redoRollbackFinal(mRedo, mTxnId);
-                } catch (UnmodifiableReplicaException e) {
-                    // Suppress and let undo proceed.
+            if (undo == null) {
+                if ((hasState & (HAS_SCOPE | HAS_COMMIT)) != 0) {
+                    try {
+                        mContext.redoRollbackFinal(mRedo, mTxnId);
+                    } catch (UnmodifiableReplicaException e) {
+                        // Suppress and let undo proceed.
+                    }
+                }
+            } else {
+                RedoWriter redo = mRedo;
+
+                int redoCheck = hasState & (HAS_SCOPE | HAS_COMMIT);
+                long checkpointNumber = 0;
+
+                if (redoCheck != 0) {
+                    checkpointNumber = redo.activeCheckpointNumber();
+                    try {
+                        mContext.redoRollbackFinal(redo, mTxnId);
+                    } catch (UnmodifiableReplicaException e) {
+                        // Suppress and let undo proceed.
+                    }
+                }
+
+                undo.rollback();
+                mContext.unregister(undo);
+                mUndoLog = null;
+
+                if (redoCheck != 0) {
+                    // If a checkpoint has occurred since writing the redo op, but before the
+                    // undo was complete, then write a second redo op to ensure that recovery
+                    // doesn't see an orphaned transaction. It would be recovered via the undo
+                    // log, but without any redo ops, it wouldn't get rolled back. Note that
+                    // the first redo op is always required, for replication consistency.
+
+                    // The shared lock must be held to prevent a checkpoint from starting
+                    // immediately after checking if the redo op is needed.
+                    CommitLock.Shared shared = mDatabase.commitLock().acquireShared();
+
+                    try {
+                        if (checkpointNumber != redo.activeCheckpointNumber()) {
+                            mContext.redoRollbackFinal(redo, mTxnId);
+                        }
+                    } catch (UnmodifiableReplicaException e) {
+                        // Suppress and let undo proceed.
+                    } finally {
+                        shared.release();
+                    }
                 }
             }
 
             mHasState = 0;
         }
 
-        UndoLog undo = mUndoLog;
-        if (undo != null) {
-            undo.rollback();
-        }
-
         // Exit and release all locks.
         super.scopeExitAll();
 
         mSavepoint = 0;
-        if (undo != null) {
-            mContext.unregister(undo);
-            mUndoLog = null;
-        }
-
         mTxnId = 0;
     }
 

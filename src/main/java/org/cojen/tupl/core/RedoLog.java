@@ -83,7 +83,7 @@ final class RedoLog extends RedoWriter {
 
     private boolean mAlwaysFlush;
 
-    private long mLogId;
+    private volatile long mLogId;
     private long mPosition;
     private OutputStream mOut;
     private volatile FileIO mFileIO;
@@ -351,6 +351,11 @@ final class RedoLog extends RedoWriter {
     @Override
     final RedoWriter txnRedoWriter() {
         return this;
+    }
+
+    @Override
+    long activeCheckpointNumber() {
+        return mLogId;
     }
 
     @Override
