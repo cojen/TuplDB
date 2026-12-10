@@ -657,12 +657,26 @@ final class PageManager implements Compactable {
                 mPageLimitOverride.set(-1L);
             }
 
-            // Pre-commit all first, draining the append heaps.
+            // Pre-commit all first, draining the append heaps. Draining one list allocates a
+            // page, which can consume a queue node from another list, and the consumed node is
+            // then deleted into the append heap of the regular list. If the regular list has
+            // already been drained, then its heap would be left non-empty when commitStart
+            // runs, and so the header's page count wouldn't match the encoded nodes. Repeat
+            // until all of the heaps are empty.
             try {
-                mRegularFreeList.preCommit();
-                mRecycleFreeList.preCommit();
-                if (mReserveList != null) {
-                    mReserveList.preCommit();
+                while (true) {
+                    mRegularFreeList.preCommit();
+                    mRecycleFreeList.preCommit();
+                    if (mReserveList != null) {
+                        mReserveList.preCommit();
+                    }
+
+                    if (mRegularFreeList.isAppendHeapEmpty()
+                        && mRecycleFreeList.isAppendHeapEmpty()
+                        && (mReserveList == null || mReserveList.isAppendHeapEmpty()))
+                    {
+                        break;
+                    }
                 }
             } catch (WriteFailureException | DatabaseFullException e) {
                 // Should not happen with page limit override.

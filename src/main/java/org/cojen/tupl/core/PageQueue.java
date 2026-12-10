@@ -549,6 +549,13 @@ final class PageQueue implements IntegerRef {
     }
 
     /**
+     * Caller must hold the append lock.
+     */
+    boolean isAppendHeapEmpty() {
+        return mAppendHeap.size() == 0;
+    }
+
+    /**
      * Caller must hold append and remove locks.
      */
     void preCommit() throws IOException {
