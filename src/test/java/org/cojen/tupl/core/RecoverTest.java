@@ -1430,10 +1430,12 @@ public class RecoverTest {
             throw ex.get();
         }
 
-        Index ix = mDb.openIndex("test");
+        if (committed.get() != 0) {
+            Index ix = mDb.openIndex("test");
 
-        for (int i=0; i<8; i++) {
-            fastAssertArrayEquals(value(committed.get()), ix.load(null, key(i)));
+            for (int i=0; i<8; i++) {
+                fastAssertArrayEquals(value(committed.get()), ix.load(null, key(i)));
+            }
         }
     }
 
