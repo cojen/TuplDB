@@ -1,7 +1,7 @@
 Changelog
 =========
 
-v1.9.2
+v1.9.2 (2026-12-10)
 ------
 * Fixed a couple of bugs which could cause temporary database corruption, most likely when a
   file compaction operation is running. A snapshot taken during this time would be corrupt.
