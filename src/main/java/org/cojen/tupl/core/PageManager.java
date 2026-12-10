@@ -443,18 +443,33 @@ final class PageManager implements Compactable {
             mRemoveLock.unlock();
         }
 
-        // Short version of what allocPage does, except it can't increase page count.
+        // What follows is similar to allocPage, except it cannot grow the page array.
+
         long initPageId = mRecycleFreeList.tryUnappend();
-        if (initPageId == 0) {
-            mRemoveLock.lock();
-            initPageId = mRecycleFreeList.tryRemove(mRemoveLock);
+
+        while (true) {
             if (initPageId == 0) {
-                initPageId = mRegularFreeList.tryRemove(mRemoveLock);
+                mRemoveLock.lock();
+                initPageId = mRecycleFreeList.tryRemove(mRemoveLock);
                 if (initPageId == 0) {
-                    mRemoveLock.unlock();
-                    return false;
+                    initPageId = mRegularFreeList.tryRemove(mRemoveLock);
+                    if (initPageId == 0) {
+                        mRemoveLock.unlock();
+                        return false;
+                    }
                 }
             }
+
+            if (initPageId < targetPageCount) {
+                break;
+            }
+
+            // Loop back, but don't call tryUnappend again, avoiding a possible infinite loop.
+            // The caller must hold the commit lock, and so anything appended to the recycle
+            // list won't be seen again with a call to tryRemove.
+            recyclePage(initPageId);
+
+            initPageId = 0;
         }
 
         PageQueue reserve;

@@ -783,6 +783,8 @@ public class CompactTest {
             ix.delete(null, key);
         }
 
+        mDb.checkpoint();
+
         Snapshot snap = mDb.beginSnapshot();
 
         for (int i=0; i<10; i++) {
