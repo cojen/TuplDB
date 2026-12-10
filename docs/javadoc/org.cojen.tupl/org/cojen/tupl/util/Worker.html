@@ -206,10 +206,18 @@ must provide its own mutual exclusion to protect against concurrent enqueues.</d
 <div class="horizontal-scroll">
 <div class="member-signature"><span class="modifiers">public</span>&nbsp;<span class="return-type">boolean</span>&nbsp;<span class="element-name">tryEnqueue</span><wbr><span class="parameters">(<a href="Worker.Task.html" title="class in org.cojen.tupl.util">Worker.Task</a>&nbsp;task)</span></div>
 <div class="block">Attempt to enqueue a task without blocking. When the task object is enqueued, it must
-not be used again for any other tasks.</div>
+not be used again for any other tasks.
+
+<p>Note: If the given task isn't null, then an exception is only likely to be thrown
+from this method when the background thread cannot be created. When this happens, the
+task will have been enqueued, but it won't be executed until after another enqueue
+succeeds. If the queue is also full, no other enqueue can succeed, and so the worker is
+unusable.</div>
 <dl class="notes">
 <dt>Returns:</dt>
-<dd>false if queue is full and task wasn't enqueued</dd>
+<dd>false if the queue is full and task wasn't enqueued</dd>
+<dt>Throws:</dt>
+<dd><code><a href="https://docs.oracle.com/en/java/javase/27/docs/api/java.base/java/lang/NullPointerException.html" title="class in java.lang" class="external-link">NullPointerException</a></code> - if the task is null</dd>
 </dl>
 </div>
 </section>
@@ -220,7 +228,17 @@ not be used again for any other tasks.</div>
 <div class="horizontal-scroll">
 <div class="member-signature"><span class="modifiers">public</span>&nbsp;<span class="return-type">void</span>&nbsp;<span class="element-name">enqueue</span><wbr><span class="parameters">(<a href="Worker.Task.html" title="class in org.cojen.tupl.util">Worker.Task</a>&nbsp;task)</span></div>
 <div class="block">Enqueue a task, blocking if necessary until space is available. When the task object is
-enqueued, it must not be used again for any other tasks.</div>
+enqueued, it must not be used again for any other tasks.
+
+<p>Note: If the given task isn't null, then an exception is only likely to be thrown
+from this method when the background thread cannot be created. When this happens, the
+task will have been enqueued, but it won't be executed until after another enqueue
+succeeds. If the queue is also full, no other enqueue can succeed, and so the worker is
+unusable.</div>
+<dl class="notes">
+<dt>Throws:</dt>
+<dd><code><a href="https://docs.oracle.com/en/java/javase/27/docs/api/java.base/java/lang/NullPointerException.html" title="class in java.lang" class="external-link">NullPointerException</a></code> - if the task is null</dd>
+</dl>
 </div>
 </section>
 </li>
@@ -258,7 +276,7 @@ safely called by any thread without any special mutual exclusion.</div>
 <!-- ========= END OF CLASS DATA ========= -->
 <footer>
 <hr>
-<p class="legal-copy"><small>Copyright &#169; 2011&#x2013;2026 <a href="https://github.com/cojen">Cojen</a>. All rights reserved.</small></p>
+<p class="legal-copy"><small>Copyright &#169; 2011&#x2013;1980 <a href="https://github.com/cojen">Cojen</a>. All rights reserved.</small></p>
 </footer>
 </main>
 </div>
