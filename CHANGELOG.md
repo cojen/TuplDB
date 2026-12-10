@@ -3,6 +3,8 @@ Changelog
 
 v1.9.2
 ------
+* Fixed a couple of bugs which could cause temporary database corruption, most likely when a
+  file compaction operation is running. A snapshot taken during this time would be corrupt.
 * Fixed a case in which a fragmented value becomes corrupt when a transaction rolls back.
 * Fixed a case in which a transaction doesn't fully roll back, causing recovery to get wedged.
 * Fixed incorrect latch release handling when an exception is thrown in a few cases.
