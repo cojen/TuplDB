@@ -217,6 +217,12 @@ class ReplEngine implements RedoVisitor, ThreadFactory {
             try {
                 ReplDecoder decoder = mDecoder;
                 if (decoder != null && !decoder.mDeactivated) {
+                    /* TODO: Rare. Doesn't appear to cause a test failure.
+Exception in thread "Runner-main-3971" java.lang.IllegalStateException
+        at org.cojen.tupl.core.ReplEngine.startReceiving(ReplEngine.java:220)
+        at org.cojen.tupl.core.ReplController.doSwitchToReplica(ReplController.java:515)
+        at org.cojen.tupl.core.ReplController.lambda$switchToReplica$0(ReplController.java:471)
+                    */
                     throw new IllegalStateException();
                 }
                 mDecoder = decoder = new ReplDecoder

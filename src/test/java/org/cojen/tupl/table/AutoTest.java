@@ -526,6 +526,14 @@ public class AutoTest {
         } catch (LockFailureException e) {
         }
 
+        /* FIXME
+*** failed: org.cojen.tupl.remote.RemoteAutoTest::predicateLock
+java.lang.AssertionError: 90
+         at org.junit.Assert.fail(Assert.java:89)
+         at org.junit.Assert.assertTrue(Assert.java:42)
+         at org.cojen.tupl.table.AutoTest.predicateLock(AutoTest.java:529)
+        */
+
         assertTrue("" + i, i > 90 && i <= 109);
     }
 }
