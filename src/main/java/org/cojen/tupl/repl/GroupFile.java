@@ -1173,12 +1173,16 @@ final class GroupFile extends Latch {
      * Renames current file to the old file, and then renames the new file to the current file.
      */
     private void swapFiles(File oldFile, File newFile) throws IOException {
-        if (!mFile.renameTo(oldFile) && mFile.exists()) {
-            throw new IOException("Unable to rename: " + mFile + " to " + oldFile);
-        }
+        rename(mFile, oldFile);
+        rename(newFile, mFile);
+    }
 
-        if (!newFile.renameTo(mFile)) {
-            throw new IOException("Unable to rename: " + newFile + " to " + mFile);
+    /**
+     * @throws IOException if rename fails and the from file exists
+     */
+    private static void rename(File from, File to) throws IOException {
+        if (!from.renameTo(to) && from.exists()) {
+            throw new IOException("Unable to rename: " + from + " to " + to);
         }
     }
 
@@ -1229,12 +1233,16 @@ final class GroupFile extends Latch {
                 newFile.delete();
                 return raf;
             } catch (FileNotFoundException e) {
+                // Could be caused by a permission error or something else.
+                if (file.exists()) {
+                    throw e;
+                }
             }
 
             if (newFile.exists()) {
-                newFile.renameTo(file);
+                rename(newFile, file);
             } else if (oldFile.exists()) {
-                oldFile.renameTo(file);
+                rename(oldFile, file);
             } else {
                 return null;
             }
