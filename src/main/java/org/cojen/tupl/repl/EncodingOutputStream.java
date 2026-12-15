@@ -65,13 +65,30 @@ class EncodingOutputStream extends ByteArrayOutputStream {
 
     public void encodeStr(String str) {
         try {
+            if (str.isEmpty()) {
+                encodeIntLE(0);
+                return;
+            }
+
+            if (Character.isHighSurrogate(str.charAt(str.length() - 1))) {
+                // replaces the lone surrogate with '?'
+                byte[] bytes = str.getBytes(StandardCharsets.UTF_8);
+                encodeIntLE(bytes.length);
+                write(bytes, 0, bytes.length);
+                return;
+            }
+
             Writer writer = mWriter;
             if (writer == null) {
                 mWriter = writer = new OutputStreamWriter(this, StandardCharsets.UTF_8);
             }
-            encodeIntLE(str.length());
+
+            int lengthPos = count;
+            encodeIntLE(0); // placeholder for the encoded byte length, filled in below
             writer.write(str);
             writer.flush();
+            // Update the encoded byte length.
+            Utils.encodeIntLE(buf, lengthPos, count - lengthPos - 4);
         } catch (IOException e) {
             // Not expected.
             throw Utils.rethrow(e);
