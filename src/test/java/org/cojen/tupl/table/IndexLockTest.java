@@ -105,7 +105,7 @@ public class IndexLockTest {
 
         // Attempt to exclude the row being inserted by a non-key filter, but this won't work.
         // Checks against existing locks only consider the key. Checking the value is tricky,
-        // since it requires examing the transaction's undo log. Even if the scan could start
+        // since it requires examining the transaction's undo log. Even if the scan could start
         // right away, it would still stall once it hit the row with the lock held. Filtering
         // operations cannot skip lock acquisition.
         try {

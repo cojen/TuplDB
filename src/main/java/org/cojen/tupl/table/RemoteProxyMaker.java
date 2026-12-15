@@ -374,7 +374,7 @@ public final class RemoteProxyMaker {
     }
 
     /**
-     * Decodes a value from the pipe and assignes a schema version if required.
+     * Decodes a value from the pipe and assigns a schema version if required.
      */
     private Variable decodeValue(Variable makerVar, Variable pipeVar) {
         MethodMaker mm = makerVar.methodMaker();

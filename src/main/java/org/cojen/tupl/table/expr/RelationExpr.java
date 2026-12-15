@@ -122,7 +122,7 @@ public abstract sealed class RelationExpr extends Expr permits TableExpr, QueryE
     }
 
     /**
-     * Returns the explictly specified relation ordering, which is empty if unspecified.
+     * Returns the explicitly specified relation ordering, which is empty if unspecified.
      */
     public abstract String orderBySpec();
 

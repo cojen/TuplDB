@@ -77,17 +77,17 @@ public class RemoteCursorTest extends CursorTest {
 
     @Override
     public void bigSkip() throws Exception {
-        // Override and do nothing. Test is slow, and doing it remotely doesn't test anythng new.
+        // Override and do nothing. Test is slow, and doing it remotely doesn't test anything new.
     }
 
     @Override
     public void bigSkipBounded() throws Exception {
-        // Override and do nothing. Test is slow, and doing it remotely doesn't test anythng new.
+        // Override and do nothing. Test is slow, and doing it remotely doesn't test anything new.
     }
 
     @Override
     public void bigSkipBoundedBigKeys() throws Exception {
-        // Override and do nothing. Test is slow, and doing it remotely doesn't test anythng new.
+        // Override and do nothing. Test is slow, and doing it remotely doesn't test anything new.
     }
 
     @Test

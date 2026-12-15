@@ -463,7 +463,7 @@ public final class JoinSpec {
          * Returns the original filters for all of the node columns, with join prefixes still
          * in place, and no additional arguments. Returns null or TrueFilter if no predicate
          * should be applied. Note that the predicate only needs to be considered for
-         * outer/anti joins, and some terms might have been removed to faciliate this.
+         * outer/anti joins, and some terms might have been removed to facilitate this.
          *
          * Calling this method might cache the result, and so any changes to the nodes
          * afterwards might not be observed.
@@ -925,7 +925,7 @@ public final class JoinSpec {
                 return cmp;
             }
 
-            // If either table is grouped (performs aggregatation), then it likely generates
+            // If either table is grouped (performs aggregation), then it likely generates
             // fewer rows, and so it should be first in the join order.
             if (table() instanceof AggregatedTable) {
                 if (!(planned.table() instanceof AggregatedTable)) {

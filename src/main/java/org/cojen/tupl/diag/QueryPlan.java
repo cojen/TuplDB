@@ -566,7 +566,7 @@ public abstract sealed class QueryPlan implements Serializable {
     }
 
     /**
-     * Query plan node which only checks for the existance of at least one row.
+     * Query plan node which only checks for the existence of at least one row.
      */
     public static final class Exists extends QueryPlan {
         private static final long serialVersionUID = 1L;

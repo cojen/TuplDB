@@ -60,7 +60,7 @@ public class ConvertUtils {
     }
 
     /**
-     * Finds a common type which two columns can be converted to without loss or abiguity. The
+     * Finds a common type which two columns can be converted to without loss or ambiguity. The
      * name of the returned ColumnInfo is undefined (it might be null).
      *
      * @param op defined in ColumnFilter; pass -1 if not performing a comparison operation;

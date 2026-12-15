@@ -515,7 +515,7 @@ public abstract class ColumnCodec {
     }
 
     /**
-     * Define a non-final arg field, to be lazily initialzied.
+     * Define a non-final arg field, to be lazily initialized.
      */
     final FieldMaker defineArgField(Object type, String name) {
         return maker.classMaker().addField(type, name);

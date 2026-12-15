@@ -502,7 +502,7 @@ public abstract class StoredTable<R> extends BaseTable<R> implements ScanControl
         // Secondary indexes aren't closed immediately, and so clearing the query cache forces
         // calls to be made to the checkClosed method. Explicitly closing the old launchers
         // forces any in-progress scans to abort. Scans over sorted results aren't necessarily
-        // affected, athough it would be nice if those always aborted too.
+        // affected, although it would be nice if those always aborted too.
 
         cacheClear(value -> {
             if (value instanceof QueryLauncher launcher) {

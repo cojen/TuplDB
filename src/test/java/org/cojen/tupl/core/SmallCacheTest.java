@@ -68,7 +68,7 @@ public class SmallCacheTest {
 
     @Test
     public void noDeadlock() throws Exception {
-        // Obtaining the stats for the exception shoudn't deadlock when root node is latched.
+        // Obtaining the stats for the exception shouldn't deadlock when root node is latched.
 
         // Need a database which cannot spill to a file.
         Database db = Database.open(new DatabaseConfig().cacheSize(100_000));
@@ -114,7 +114,7 @@ public class SmallCacheTest {
         assertNotNull(mDb.findIndex("ix_0"));
         assertNotNull(mDb.openIndex("another"));
 
-        // Verify that index which failed to be created earler does not exist.
+        // Verify that index which failed to be created earlier does not exist.
         assertNull(mDb.findIndex("ix_" + i));
         // ...and that it can still be created.
         assertNotNull(mDb.openIndex("ix_" + i));
