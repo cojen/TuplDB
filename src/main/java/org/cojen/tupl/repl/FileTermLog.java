@@ -308,38 +308,51 @@ final class FileTermLog extends Latch implements TermLog {
             return true;
         });
 
-        // Truncate the segments if necessary, based on the start position of the successor.
+        try {
+            // Truncate the segments if necessary, based on the start position of the successor.
 
-        forEachSegment(mSegments, (seg, next) -> {
-            if (next != null
-                && seg.endPosition() > next.mStartPosition
-                && seg.setEndPosition(next.mStartPosition)
-                && seg.file().length() > seg.mMaxLength)
-            {
-                try {
-                    seg.truncate();
-                } catch (IOException e) {
-                    throw Utils.rethrow(e);
+            forEachSegment(mSegments, (seg, next) -> {
+                if (next != null
+                    && seg.endPosition() > next.mStartPosition
+                    && seg.setEndPosition(next.mStartPosition)
+                    && seg.file().length() > seg.mMaxLength)
+                {
+                    try {
+                        seg.truncate();
+                    } catch (IOException e) {
+                        throw Utils.rethrow(e);
+                    }
                 }
-            }
-            return true;
-        });
+                return true;
+            });
 
-        // Delete segments which are out of bounds.
+            // Delete segments which are out of bounds.
         
-        forEachSegment(mSegments, (seg, next) -> {
-            if (seg.endPosition() <= mLogStartPosition
-                || seg.mStartPosition >= mLogHighestPosition)
-            {
-                try {
-                    Utils.delete(seg.file());
-                } catch (IOException e) {
-                    throw Utils.rethrow(e);
+            forEachSegment(mSegments, (seg, next) -> {
+                if (seg.endPosition() <= mLogStartPosition
+                    || seg.mStartPosition >= mLogHighestPosition)
+                {
+                    try {
+                        Utils.delete(seg.file());
+                    } catch (IOException e) {
+                        throw Utils.rethrow(e);
+                    }
+                    mSegments.remove(seg);
                 }
-                mSegments.remove(seg);
+                return true;
+            });
+        } catch (Throwable e) {
+            // Close any segment files which might have been opened.
+            for (LKey<Segment> key : mSegments) {
+                try {
+                    ((Segment) key).close(true);
+                } catch (Throwable e2) {
+                    // Ignore.
+                }
             }
-            return true;
-        });
+
+            throw e;
+        }
 
         mCaches = caches;
 
