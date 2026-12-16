@@ -503,9 +503,17 @@ final class FileStateLog extends Latch implements StateLog {
         }
         mMetadataLatch.acquireExclusive();
         try {
+            long oldTerm = mCurrentTerm;
+            long oldVotedFor = mVotedForId;
             mCurrentTerm += termIncrement;
             mVotedForId = candidateId;
-            doSync();
+            try {
+                doSync();
+            } catch (Throwable e) {
+                mCurrentTerm = oldTerm;
+                mVotedForId = oldVotedFor;
+                throw e;
+            }
             return mCurrentTerm;
         } finally {
             mMetadataLatch.releaseExclusive();
@@ -517,9 +525,17 @@ final class FileStateLog extends Latch implements StateLog {
         mMetadataLatch.acquireExclusive();
         try {
             if (term > mCurrentTerm) {
+                long oldTerm = mCurrentTerm;
+                long oldVotedFor = mVotedForId;
                 mCurrentTerm = term;
                 mVotedForId = 0;
-                doSync();
+                try {
+                    doSync();
+                } catch (Throwable e) {
+                    mCurrentTerm = oldTerm;
+                    mVotedForId = oldVotedFor;
+                    throw e;
+                }
             }
             return mCurrentTerm;
         } finally {
@@ -536,7 +552,12 @@ final class FileStateLog extends Latch implements StateLog {
             }
             if (mVotedForId == 0) {
                 mVotedForId = candidateId;
-                doSync();
+                try {
+                    doSync();
+                } catch (Throwable e) {
+                    mVotedForId = 0;
+                    throw e;
+                }
                 return true;
             }
             return false;
