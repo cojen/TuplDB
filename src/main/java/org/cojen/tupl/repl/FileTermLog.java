@@ -164,7 +164,8 @@ final class FileTermLog extends Latch implements TermLog {
 
             if (namesArray != null && namesArray.length != 0) {
                 // This pattern matches the term, and it discards the optional prevTerm.
-                Pattern p = Pattern.compile(base.getName() + "\\." + term + "\\.\\d+(?:\\.\\d+)?");
+                Pattern p = Pattern.compile
+                    (Pattern.quote(base.getName()) + "\\." + term + "\\.\\d+(?:\\.\\d+)?");
 
                 segmentFileNames = new ArrayList<>();
                 for (String name : namesArray) {
@@ -227,7 +228,8 @@ final class FileTermLog extends Latch implements TermLog {
             File parent = base.getParentFile();
 
             // This pattern captures required start position and the optional prevTerm.
-            Pattern p = Pattern.compile(base.getName() + "\\." + term + "\\.(\\d+)(?:\\.(\\d+))?");
+            Pattern p = Pattern.compile
+                (Pattern.quote(base.getName()) + "\\." + term + "\\.(\\d+)(?:\\.(\\d+))?");
 
             boolean anyMatches = false;
 
