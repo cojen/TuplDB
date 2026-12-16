@@ -577,8 +577,19 @@ final class FileStateLog extends Latch implements StateLog {
                 highestLog = FileTermLog.newTerm(mCaches, mWorker, mBase, prevTerm, term,
                                                  position, position);
                 mTermLogs.add(highestLog);
+
+                // The cached references might refer to terms which were just removed.
+                mHighestTermLog = null;
+                mCommitTermLog = null;
+                mContigTermLog = null;
             } finally {
                 releaseExclusive();
+            }
+
+            // The current term must never be lower than the highest term.
+            if (term > mCurrentTerm) {
+                mCurrentTerm = term;
+                mVotedForId = 0;
             }
 
             mMetadataInfo.mTerm = term;
