@@ -125,42 +125,62 @@ final class FileStateLog extends Latch implements StateLog {
     private boolean mClosed;
 
     static FileStateLog open(File base) throws IOException {
-        return new FileStateLog(FileTermLog.checkBase(base));
+        base = FileTermLog.checkBase(base);
+
+        FileChannel metadataFile = FileChannel.open
+            (base.toPath(),
+             StandardOpenOption.READ,
+             StandardOpenOption.WRITE,
+             StandardOpenOption.CREATE);
+
+        FileLock metadataLock;
+
+        try {
+            metadataLock = metadataFile.tryLock();
+        } catch (OverlappingFileLockException e) {
+            Utils.closeQuietly(metadataFile);
+            throw new IOException("Replicator is already open by current process");
+        }
+
+        if (metadataLock == null) {
+            Utils.closeQuietly(metadataFile);
+            throw new IOException("Replicator is open and locked by another process");
+        }
+
+        try {
+            return new FileStateLog(base, metadataFile, metadataLock);
+        } catch (Throwable e) {
+            try {
+                metadataLock.close();
+            } catch (Throwable e2) {
+                // Ignore.
+            }
+
+            Utils.closeQuietly(metadataFile);
+
+            throw e;            
+        }
     }
 
-    private FileStateLog(File base) throws IOException {
+    private FileStateLog(File base, FileChannel metadataFile, FileLock metadataLock)
+        throws IOException
+    {
         mBase = base;
         mWorker = Worker.make(10, 15, TimeUnit.SECONDS, null);
         mCaches = new FileTermLog.Caches();
 
         mTermLogs = new ConcurrentSkipListSet<>();
 
+        mMetadataFile = metadataFile;
+        mMetadataLock = metadataLock;
+
+        mMetadataBuffer = ByteBuffer.allocate(METADATA_SIZE).order(ByteOrder.LITTLE_ENDIAN);
+        mMetadataCrc = new CRC32C();
+
         mMetadataInfo = new LogInfo();
         mMetadataLatch = new Latch();
 
-        mMetadataFile = FileChannel.open
-            (base.toPath(),
-             StandardOpenOption.READ,
-             StandardOpenOption.WRITE,
-             StandardOpenOption.CREATE);
-
-        try {
-            mMetadataLock = mMetadataFile.tryLock();
-        } catch (OverlappingFileLockException e) {
-            Utils.closeQuietly(mMetadataFile);
-            throw new IOException("Replicator is already open by current process");
-        }
-
-        if (mMetadataLock == null) {
-            Utils.closeQuietly(mMetadataFile);
-            throw new IOException("Replicator is open and locked by another process");
-        }
-
         boolean mdFileExists = mMetadataFile.size() != 0;
-
-        mMetadataBuffer = ByteBuffer.allocate(METADATA_SIZE).order(ByteOrder.LITTLE_ENDIAN);
-
-        mMetadataCrc = new CRC32C();
 
         if (mdFileExists) {
             // Ensure existing contents are durable following a process restart.
@@ -261,48 +281,55 @@ final class FileStateLog extends Latch implements StateLog {
             }
         }
 
-        long prevTerm = -1;
-        for (Map.Entry<Long, List<String>> e : termFileNames.entrySet()) {
-            long term = e.getKey();
-            TermLog termLog = FileTermLog.openTerm
-                (mCaches, mWorker, mBase, prevTerm, term, -1, 0, highestPosition, e.getValue());
-            mTermLogs.add(termLog);
-            prevTerm = term;
-        }
-
-        if (!mTermLogs.isEmpty()) {
-            Iterator<LKey<TermLog>> it = mTermLogs.iterator();
-            var termLog = (TermLog) it.next();
-
-            while (true) {
-                TermLog next;
-                if (it.hasNext()) {
-                    next = (TermLog) it.next();
-                } else {
-                    next = null;
-                }
-
-                if (next == null) {
-                    break;
-                }
-
-                if (next.term() <= highestTerm) {
-                    termLog.finishTerm(next.startPosition());
-                }
-
-                termLog = next;
+        try {
+            long prevTerm = -1;
+            for (Map.Entry<Long, List<String>> e : termFileNames.entrySet()) {
+                long term = e.getKey();
+                TermLog termLog = FileTermLog.openTerm
+                    (mCaches, mWorker, mBase, prevTerm, term, -1, 0, highestPosition, e.getValue());
+                mTermLogs.add(termLog);
+                prevTerm = term;
             }
-        }
 
-        if (mTermLogs.isEmpty()) {
-            // Create a primordial term.
-            mTermLogs.add(FileTermLog.newTerm
-                          (mCaches, mWorker, mBase, highestPrevTerm, highestTerm,
-                           highestPosition, durablePosition));
-        }
+            if (!mTermLogs.isEmpty()) {
+                Iterator<LKey<TermLog>> it = mTermLogs.iterator();
+                var termLog = (TermLog) it.next();
 
-        if (durablePosition > 0) {
-            commit(durablePosition);
+                while (true) {
+                    TermLog next;
+                    if (it.hasNext()) {
+                        next = (TermLog) it.next();
+                    } else {
+                        next = null;
+                    }
+                    
+                    if (next == null) {
+                        break;
+                    }
+
+                    if (next.term() <= highestTerm) {
+                        termLog.finishTerm(next.startPosition());
+                    }
+
+                    termLog = next;
+                }
+            }
+
+            if (mTermLogs.isEmpty()) {
+                // Create a primordial term.
+                mTermLogs.add(FileTermLog.newTerm
+                              (mCaches, mWorker, mBase, highestPrevTerm, highestTerm,
+                               highestPosition, durablePosition));
+            }
+
+            if (durablePosition > 0) {
+                commit(durablePosition);
+            }
+        } catch (Throwable e) {
+            for (Object key : mTermLogs) {
+                Utils.closeQuietly((TermLog) key);
+            }
+            throw e;
         }
     }
 
