@@ -594,6 +594,8 @@ final class FileTermLog extends Latch implements TermLog {
             }
             long commitPosition = cwaiter.mAppliablePosition;
             if (commitPosition < 0) {
+                // The waiter might still be enqueued (see signalClosed), so retire it.
+                abandonWaiter(cwaiter);
                 return commitPosition;
             }
             if (commitPosition >= position) {
