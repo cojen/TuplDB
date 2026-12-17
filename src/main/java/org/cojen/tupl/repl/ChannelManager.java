@@ -264,7 +264,7 @@ final class ChannelManager {
             return false;
         }
 
-        execute(this::acceptLoop);
+        execute(this::accept);
 
         mLocalServer = localServer;
 
@@ -571,7 +571,7 @@ final class ChannelManager {
         }
     }
 
-    private void acceptLoop() {
+    private void accept() {
         ServerSocket ss;
         Channel localServer;
         synchronized (this) {
@@ -583,9 +583,12 @@ final class ChannelManager {
             return;
         }
 
+        Socket s;
+
         while (true) {
             try {
-                doAccept(ss, localServer);
+                s = ss.accept();
+                break;
             } catch (Throwable e) {
                 synchronized (this) {
                     if (ss != mServerSocket) {
@@ -603,11 +606,14 @@ final class ChannelManager {
                 Thread.yield();
             }
         }
+
+        // Launch a replacement accept task, because the accepted method can block.
+        execute(this::accept);
+
+        accepted(s, localServer);
     }
 
-    private void doAccept(final ServerSocket ss, final Channel localServer) throws IOException {
-        Socket s = ss.accept();
-
+    private void accepted(final Socket s, final Channel localServer) {
         if (mPartitioned) {
             closeQuietly(s);
             return;
@@ -738,11 +744,10 @@ final class ChannelManager {
                     scheduleMillis(existing::close, INITIAL_READ_TIMEOUT_MILLIS / 2);
                 }
             }
-
         } catch (Throwable e) {
             closeQuietly(s);
             closeQuietly(server);
-            throw e;
+            mUncaughtHandler.accept(e);
         }
     }
 
