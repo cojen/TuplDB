@@ -1211,15 +1211,27 @@ final class Controller extends Latch implements StreamReplicator, Channel {
         }
 
         /**
-         * Called to fully deactivate.
+         * Marks this writer as fully deactivated, without performing any follow-up action for
+         * a pending explicit failover or stalled commit. This method never acquires the
+         * Controller latch, and so it's safe to call when the latch is held.
+         *
+         * @return the deactivation mode which was in effect
+         */
+        synchronized int markDeactivated() {
+            int deactivated = mDeactivated;
+            mDeactivated = DEACTIVATED;
+            mSelfCommit = false;
+            return deactivated;
+        }
+
+        /**
+         * Called to fully deactivate, and then to complete any pending explicit failover or
+         * step down. The follow-up actions acquire the Controller latch, and so the caller
+         * must not hold it, because the latch isn't reentrant. When the latch is held, call
+         * markDeactivated instead.
          */
         void fullyDeactivate() {
-            int deactivated;
-            synchronized (this) {
-                deactivated = mDeactivated;
-                mDeactivated = DEACTIVATED;
-                mSelfCommit = false;
-            }
+            int deactivated = markDeactivated();
 
             if (deactivated == DEACTIVATE_EXPLICIT) {
                 doFailover(this, false);
@@ -1689,8 +1701,12 @@ final class Controller extends Latch implements StreamReplicator, Channel {
 
             if (mLeaderReplWriter != null) {
                 // Deactivate before releasing the log underlying writer, ensuring that it's
-                // not used again afterwards.
-                mLeaderReplWriter.fullyDeactivate();
+                // not used again afterwards. The latch is held, and so the follow-up actions
+                // of fullyDeactivate must not be run, because they would attempt to acquire
+                // the latch again and deadlock. They're unnecessary anyhow, because the mode
+                // has already changed to follower, and so there's nothing left to fail over or
+                // to step down from.
+                mLeaderReplWriter.markDeactivated();
             }
 
             if (mLeaderLogWriter != null) {
