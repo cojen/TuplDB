@@ -18,6 +18,7 @@
 package org.cojen.tupl.repl;
 
 import java.io.Closeable;
+import java.io.FilterOutputStream;
 import java.io.InputStream;
 import java.io.InterruptedIOException;
 import java.io.IOException;
@@ -1539,14 +1540,17 @@ final class ChannelManager {
             try {
                 OutputStream out = mOut;
                 if (out != null) {
+                    var wout = new WriteOut(out);
+
                     final int commandLength = 8;
                     byte[] command = allocWriteBuffer(commandLength);
                     prepareCommand(command, OP_GROUP_FILE_REPLY, 0, 0);
+
                     if (writeCommand(out, command, 0, commandLength)) {
                         try {
                             // Called with exclusive latch still held.
-                            consumer.accept(out);
-                            out.flush();
+                            consumer.accept(wout);
+                            wout.flush();
                             return true;
                         } catch (IOException e) {
                             mOut = null;
@@ -1769,6 +1773,47 @@ final class ChannelManager {
          * (WRITE_CHECK_DELAY_MILLIS * (count + 1)).
          */
         abstract int maxWriteTagCount();
+
+        /**
+         * OutputStream which updates mWriteState as it goes, for supporting timeouts.
+         */
+        private class WriteOut extends FilterOutputStream {
+            WriteOut(OutputStream out) {
+                super(out);
+            }
+
+            @Override
+            public void write(int b) throws IOException {
+                new Exception().printStackTrace();
+                mWriteState = 1;
+                try {
+                    this.out.write(b);
+                } finally {
+                    mWriteState = 0;
+                }
+            }
+
+            @Override
+            public void write(byte[] b, int off, int len) throws IOException {
+                // Assume that len is reasonable for now. If not, then break it up.
+                mWriteState = 1;
+                try {
+                    this.out.write(b, off, len);
+                } finally {
+                    mWriteState = 0;
+                }
+            }
+
+            @Override
+            public void flush() throws IOException {
+                mWriteState = 1;
+                try {
+                    this.out.flush();
+                } finally {
+                    mWriteState = 0;
+                }
+            }
+        }
     }
 
     final class ClientChannel extends SocketChannel {
