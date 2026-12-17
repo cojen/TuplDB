@@ -1496,13 +1496,15 @@ final class Controller extends Latch implements StreamReplicator, Channel {
             // peers if they still have an active leader and check later. This process isn't
             // actually necessary, but it helps with election stability.
 
-            long term = mStateLog.captureHighest().mTerm;
+            try {
+                long term = mStateLog.captureHighest().mTerm;
 
-            for (Channel peerChan : peerChannels) {
-                peerChan.peer().mLeaderCheck = term;
+                for (Channel peerChan : peerChannels) {
+                    peerChan.peer().mLeaderCheck = term;
+                }
+            } finally {
+                releaseExclusive();
             }
-
-            releaseExclusive();
 
             for (Channel peerChan : peerChannels) {
                 peerChan.leaderCheck(null);
