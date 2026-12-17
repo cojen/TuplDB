@@ -887,7 +887,7 @@ final class ChannelManager {
             }
 
             try {
-                connected(doConnect(mPeer, conType), conType[0] < 0);
+                connected(doConnect(mPeer, conType), (conType[0] & 1) != 0);
             } catch (JoinException e) {
                 boolean report;
                 synchronized (this) {
@@ -977,6 +977,7 @@ final class ChannelManager {
                 mIn = null;
                 task = mReplacementTask;
                 mReplacementTask = null;
+                notifyAll();
             }
 
             if (task != null) {
@@ -1002,7 +1003,7 @@ final class ChannelManager {
             Closeable toClose;
 
             apply: synchronized (this) {
-                if (mPartitioned) {
+                if (mLocalServer == null || mPartitioned) {
                     toClose = s;
                     break apply;
                 }
@@ -1723,7 +1724,7 @@ final class ChannelManager {
          * @param length max allowed is 16,777,215 bytes
          */
         private void prepareCommand(byte[] command, int op, int offset, int length) {
-            encodeIntLE(command, offset, (length << 8) | (byte) op);
+            encodeIntLE(command, offset, (length << 8) | (op & 0xff));
         }
 
         /**
@@ -1746,6 +1747,7 @@ final class ChannelManager {
                 return true;
             } catch (IOException e) {
                 mOut = null;
+                mWriteState = 0;
                 // Close and let inputLoop attempt to reconnect.
                 closeSocket();
                 return false;
