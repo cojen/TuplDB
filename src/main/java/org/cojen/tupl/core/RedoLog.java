@@ -621,6 +621,11 @@ final class RedoLog extends RedoWriter {
         // Skip a field which was originally used to initialize the terminator sequence.
         in.readIntLE();
 
+        if (visitor instanceof RedoLogApplier applier) {
+            // Allow the applier to close DataIn when recovery fails.
+            applier.replayingFrom(in);
+        }
+
         try {
             return new RedoLogDecoder(in, listener).run(visitor);
         } catch (EOFException e) {

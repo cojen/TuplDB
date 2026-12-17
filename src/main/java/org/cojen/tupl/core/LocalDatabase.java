@@ -933,6 +933,9 @@ public final class LocalDatabase implements Database {
                 resetTransactionContexts(txnId);
             }
         } catch (Throwable e) {
+            // Might have panicked during recovery.
+            Throwable panicked = mClosedCause;
+
             // Close, but don't double report the exception since construction never finished.
             closeQuietly(this);
 
@@ -941,6 +944,25 @@ public final class LocalDatabase implements Database {
 
             if (ex != null) {
                 e.addSuppressed(ex);
+            }
+
+            if (panicked != null) {
+                // Throw a better exception.
+
+                Throwable cause = rootCause(panicked);
+                DatabaseException dex;
+
+                if (cause != panicked && panicked instanceof DatabaseException) {
+                    dex = (DatabaseException) panicked;
+                    // Use the local trace. The cause will reveal the true trace.
+                    dex.fillInStackTrace();
+                } else {
+                    dex = new DatabaseException(cause);
+                }
+
+                dex.addSuppressed(e);
+
+                throw dex;
             }
 
             throw e;

@@ -345,7 +345,7 @@ class ReplEngine implements RedoVisitor, ThreadFactory {
         return newThread(r, "ReplicationReceiver");
     }
 
-    private Thread newThread(Runnable r, String namePrefix) {
+    protected Thread newThread(Runnable r, String namePrefix) {
         var t = new Thread(r);
         t.setDaemon(true);
         t.setName(namePrefix + '-' + Long.toUnsignedString(t.threadId()));
@@ -1896,11 +1896,11 @@ class ReplEngine implements RedoVisitor, ThreadFactory {
         }
     }
 
-    void fail(Throwable e) {
+    final void fail(Throwable e) {
         fail(e, false);
     }
 
-    void fail(Throwable e, boolean isUncaught) {
+    protected void fail(Throwable e, boolean isUncaught) {
         // Capture the first failure only. Setting it ensures that the decode position cannot
         // advance when the next checkpoint runs.
         cDecodeExceptionHandle.compareAndSet(this, null, e);
@@ -1920,6 +1920,13 @@ class ReplEngine implements RedoVisitor, ThreadFactory {
 
         // Panic.
         closeQuietly(mDatabase, e);
+    }
+
+    protected void closeDecoder() {
+        ReplDecoder decoder = mDecoder;
+        if (decoder != null) {
+            closeQuietly(decoder.mIn);
+        }
     }
 
     static final class TxnEntry extends LHashTable.Entry<TxnEntry> {

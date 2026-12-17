@@ -31,6 +31,8 @@ import org.cojen.tupl.LockMode;
 final class RedoLogApplier extends ReplEngine {
     private long mHighestTxnId;
 
+    private volatile DataIn mReplayingFrom;
+
     /**
      * @param maxThreads pass zero to use all processors; see DatabaseConfig.maxReplicaThreads
      */
@@ -58,11 +60,7 @@ final class RedoLogApplier extends ReplEngine {
 
     @Override
     public Thread newThread(Runnable r) {
-        var t = new Thread(r);
-        t.setDaemon(true);
-        t.setName("Recovery-" + Long.toUnsignedString(t.threadId()));
-        t.setUncaughtExceptionHandler((thread, ex) -> Utils.closeQuietly(mDatabase, ex));
-        return t;
+        return newThread(r, "Recovery");
     }
 
     @Override
@@ -86,7 +84,27 @@ final class RedoLogApplier extends ReplEngine {
     }
 
     @Override
+    protected void fail(Throwable e, boolean isUncaught) {
+        // Panic.
+        Utils.closeQuietly(mDatabase, e);
+
+        // Try to stop the recovery threads before reaching end of file.
+        DataIn in = mReplayingFrom;
+        if (in != null) {
+            Utils.closeQuietly(in);
+        }
+    }
+
+    @Override
     protected Object attachment() {
         return "recovery";
+    }
+
+    /**
+     * Called by RedoLog.replay in order for the applier to stop the recovery threads early
+     * when recovery fails.
+     */
+    void replayingFrom(DataIn in) {
+        mReplayingFrom = in;
     }
 }
