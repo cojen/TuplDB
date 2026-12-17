@@ -627,7 +627,7 @@ final class Controller extends Latch implements StreamReplicator, Channel {
                     releaseExclusive();
                     break;
                 }
-                int result = mSyncCommitCondition.await(this, actualTimeout, nanosEnd);
+                int result = mSyncCommitCondition.await(this, actualTimeout);
                 releaseExclusive();
 
                 if (result < 0) {
