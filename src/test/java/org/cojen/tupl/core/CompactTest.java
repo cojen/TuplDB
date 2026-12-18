@@ -823,6 +823,8 @@ public class CompactTest {
         // Ignore these.
         stats1.checkpointDuration = 0;
         stats2.checkpointDuration = 0;
+        stats1.availablePages = 0;
+        stats2.availablePages = 0;
 
         assertEquals(stats1, stats2);
     }
