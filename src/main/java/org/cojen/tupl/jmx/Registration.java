@@ -232,6 +232,12 @@ public class Registration {
         }
 
         @Override
+        public long getAvailableBytes() {
+            var stats = stats();
+            return stats == null ? 0 : stats.availablePages * stats.pageSize;
+        }
+
+        @Override
         public long getFreeBytes() {
             var stats = stats();
             return stats == null ? 0 : stats.freePages * stats.pageSize;

@@ -2628,6 +2628,7 @@ public final class LocalDatabase implements Database {
             stats.cursorCount = cursorCount;
 
             PageDb.Stats pstats = mPageDb.stats();
+            stats.availablePages = pstats.availablePages;
             stats.freePages = pstats.freePages;
             stats.totalPages = pstats.totalPages;
 

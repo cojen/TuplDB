@@ -23,6 +23,8 @@ package org.cojen.tupl.jmx;
  * @author Brian S O'Neill
  */
 public interface DatabaseMBean {
+    long getAvailableBytes();
+
     long getFreeBytes();
 
     long getTotalBytes();

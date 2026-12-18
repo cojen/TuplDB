@@ -37,7 +37,13 @@ public class DatabaseStats implements Cloneable, Serializable {
     public int pageSize;
 
     /**
-     * The amount of unused pages in the database.
+     * The amount of unused pages in the database available for immediate allocation.
+     */
+    public long availablePages;
+
+    /**
+     * The amount of unused pages in the database, although not all of them are available for
+     * immediate allocation.
      */
     public long freePages;
 
@@ -119,6 +125,7 @@ public class DatabaseStats implements Cloneable, Serializable {
         if (obj != null && obj.getClass() == DatabaseStats.class) {
             var other = (DatabaseStats) obj;
             return pageSize == other.pageSize
+                && availablePages == other.availablePages
                 && freePages == other.freePages
                 && totalPages == other.totalPages
                 && cachePages == other.cachePages
@@ -136,6 +143,7 @@ public class DatabaseStats implements Cloneable, Serializable {
     @Override
     public String toString() {
         return "DatabaseStats{pageSize=" + pageSize
+            + ", availablePages=" + availablePages
             + ", freePages=" + freePages
             + ", totalPages=" + totalPages
             + ", cachePages=" + cachePages

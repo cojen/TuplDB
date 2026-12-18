@@ -140,7 +140,7 @@ final class NonPageDb extends PageDb {
     @Override
     public Stats stats() {
         var stats = new Stats();
-        stats.freePages = Math.max(0, mFreePageCount.sum());
+        stats.availablePages = stats.freePages = Math.max(0, mFreePageCount.sum());
         stats.totalPages = Math.max(stats.freePages, mAllocId.get());
         return stats;
     }

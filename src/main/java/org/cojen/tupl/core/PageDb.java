@@ -131,11 +131,13 @@ abstract class PageDb implements CauseCloseable {
     public abstract Stats stats();
 
     public static final class Stats {
-        public long totalPages;
+        public long availablePages;
         public long freePages;
+        public long totalPages;
 
         public String toString() {
-            return "PageDb.Stats{totalPages=" + totalPages + ", freePages=" + freePages + '}';
+            return "PageDb.Stats{availablePages=" + availablePages + ", freePages=" + freePages +
+                ", totalPages=" + totalPages + '}';
         }
     }
 

@@ -93,8 +93,9 @@ final class PageQueue implements IntegerRef {
     private int mRemoveHeadOffset;
     private long mRemoveHeadFirstPageId;
     private long mRemoveStoppedId;
-    private long mRemovedNodeCounter; // non-persistent count of nodes removed
+    private long mRemovedNodeCounter;       // non-persistent count of nodes removed
     private long mReserveReclaimUpperBound; // used by reclaim method
+    private long mUnremovablePageCount;     // for stats only
 
     // Barrier between the remove and append lists. Remove stops when it
     // encounters the append head. Modification is permitted with the append
@@ -606,6 +607,9 @@ final class PageQueue implements IntegerRef {
         mRemovePageCount += mAppendPageCount;
         mRemoveNodeCount += mAppendNodeCount;
 
+        // This is only needed for stats reporting and isn't persisted.
+        mUnremovablePageCount = mAppendPageCount;
+
         mAppendPageCount = 0;
         mAppendNodeCount = 0;
     }
@@ -627,12 +631,22 @@ final class PageQueue implements IntegerRef {
         }
 
         mAppendHeadId = newAppendHeadId;
+
+        mUnremovablePageCount = 0;
     }
 
     /**
      * Caller must hold append and remove locks.
      */
     void addTo(PageDb.Stats stats) {
+        if (!mIsReserve) {
+            stats.availablePages += (mRemovePageCount - mUnremovablePageCount);
+
+            if (mAggressive && mRemoveStoppedId != mAppendTailId) {
+                stats.availablePages += mAppendPageCount;
+            }
+        }
+
         stats.freePages +=
             mRemovePageCount + mAppendPageCount +
             mRemoveNodeCount + mAppendNodeCount;
