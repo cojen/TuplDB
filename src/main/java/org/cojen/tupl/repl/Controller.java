@@ -1043,80 +1043,106 @@ final class Controller extends Latch implements StreamReplicator, Channel {
             int proxy;
 
             w0: {
-                Channel[] peerChannels;
-                synchronized (this) {
-                    result = 0;
-                    if (mDeactivated != 0) {
-                        if (mDeactivated == DEACTIVATED) {
-                            // Fully deactivated.
-                            return -1;
+                // Set when the writer was fully deactivated by this call. The follow-up
+                // actions acquire the Controller latch, and so they cannot be performed while
+                // holding the monitor. Threads which hold the latch call the synchronized
+                // methods of this class (see doAffirmLeadership), and so waiting for the latch
+                // with the monitor held is a lock order inversion which can deadlock.
+                Throwable writeException;
+                int deactivateMode;
+                String deactivateReason;
+
+                w1: {
+                    Channel[] peerChannels;
+
+                    synchronized (this) {
+                        result = 0;
+                        if (mDeactivated != 0) {
+                            if (mDeactivated == DEACTIVATED) {
+                                // Fully deactivated.
+                                return -1;
+                            }
+                            // Actual returned result will be 0 after writer is called.
+                            result = -1;
                         }
-                        // Actual returned result will be 0 after writer is called.
-                        result = -1;
-                    }
 
-                    LogWriter writer = mWriter;
+                        LogWriter writer = mWriter;
 
-                    // Must capture the previous term before the write potentially changes it.
-                    prevTerm = writer.prevTerm();
-                    term = writer.term();
-                    position = writer.position();
+                        // Must capture the previous term before the write potentially changes it.
+                        prevTerm = writer.prevTerm();
+                        term = writer.term();
+                        position = writer.position();
 
-                    try {
-                        result += writer.write(prefix, data, offset, length, highestPosition);
-                    } catch (Throwable e) {
-                        mException = e;
-                        fullyDeactivate();
-                        throw e;
-                    }
-
-                    if (result < 0) {
-                        fullyDeactivate();
-                        return -1;
-                    }
-
-                    mStateLog.captureHighest(writer);
-                    highestPosition = writer.mHighestPosition;
-
-                    if (mSelfCommit) {
-                        // Only a consensus group of one, so commit changes immediately.
-                        mStateLog.commit(highestPosition);
-                    }
-
-                    peerChannels = mPeerChannels;
-
-                    if (peerChannels.length == 0) {
-                        return result;
-                    }
-
-                    commitPosition = writer.mCommitPosition;
-
-                    proxy = mProxy;
-
-                    if (proxy >= 0) {
-                        proxyChannels = mProxyChannels;
-                        long writeAmount = mWriteAmount + length;
-                        if (writeAmount < PROXY_LIMIT) {
-                            mWriteAmount = writeAmount;
-                        } else {
-                            // Select a different proxy to balance the load.
-                            proxy = (proxy + 1) % proxyChannels.length;
-                            mProxy = proxy;
-                            mWriteAmount = 0;
+                        try {
+                            result += writer.write(prefix, data, offset, length, highestPosition);
+                        } catch (Throwable e) {
+                            mException = e;
+                            writeException = e; // stable copy
+                            deactivateMode = markDeactivated();
+                            deactivateReason = mDeactivateReason;
+                            break w1;
                         }
-                        break w0;
+
+                        if (result < 0) {
+                            writeException = null;
+                            deactivateMode = markDeactivated();
+                            deactivateReason = mDeactivateReason;
+                            break w1;
+                        }
+
+                        mStateLog.captureHighest(writer);
+                        highestPosition = writer.mHighestPosition;
+
+                        if (mSelfCommit) {
+                            // Only a consensus group of one, so commit changes immediately.
+                            mStateLog.commit(highestPosition);
+                        }
+
+                        peerChannels = mPeerChannels;
+
+                        if (peerChannels.length == 0) {
+                            return result;
+                        }
+
+                        commitPosition = writer.mCommitPosition;
+
+                        proxy = mProxy;
+
+                        if (proxy >= 0) {
+                            proxyChannels = mProxyChannels;
+                            long writeAmount = mWriteAmount + length;
+                            if (writeAmount < PROXY_LIMIT) {
+                                mWriteAmount = writeAmount;
+                            } else {
+                                // Select a different proxy to balance the load.
+                                proxy = (proxy + 1) % proxyChannels.length;
+                                mProxy = proxy;
+                                mWriteAmount = 0;
+                            }
+                            break w0;
+                        }
                     }
+
+                    // Write directly to all the peers.
+
+                    for (Channel peerChan : peerChannels) {
+                        peerChan.writeData(null, prevTerm, term,
+                                           position, highestPosition, commitPosition,
+                                           prefix, data, offset, length);
+                    }
+
+                    return result;
                 }
 
-                // Write directly to all the peers.
+                // Is reached when the writer should be deactivated. The monitor has been
+                // released, and so it's safe to acquire the latch.
+                completeDeactivation(deactivateMode, deactivateReason);
 
-                for (Channel peerChan : peerChannels) {
-                    peerChan.writeData(null, prevTerm, term,
-                                       position, highestPosition, commitPosition,
-                                       prefix, data, offset, length);
+                if (writeException != null) {
+                    throw rethrow(writeException);
                 }
 
-                return result;
+                return -1;
             }
 
             // Proxy the write through a selected peer.
@@ -1218,10 +1244,10 @@ final class Controller extends Latch implements StreamReplicator, Channel {
          * @return the deactivation mode which was in effect
          */
         synchronized int markDeactivated() {
-            int deactivated = mDeactivated;
+            int mode = mDeactivated;
             mDeactivated = DEACTIVATED;
             mSelfCommit = false;
-            return deactivated;
+            return mode;
         }
 
         /**
@@ -1231,12 +1257,20 @@ final class Controller extends Latch implements StreamReplicator, Channel {
          * markDeactivated instead.
          */
         void fullyDeactivate() {
-            int deactivated = markDeactivated();
+            completeDeactivation(markDeactivated(), mDeactivateReason);
+        }
 
-            if (deactivated == DEACTIVATE_EXPLICIT) {
+        /**
+         * Completes the deactivation, which acquires the Controller latch. The caller must
+         * not hold the latch, nor the monitor of this writer.
+         *
+         * @param mode the deactivation mode which was in effect, as returned by markDeactivated
+         */
+        private void completeDeactivation(int mode, String reason) {
+            if (mode == DEACTIVATE_EXPLICIT) {
                 doFailover(this, false);
-            } else if (deactivated == DEACTIVATE_STALLED) {
-                toFollower(this, mDeactivateReason);
+            } else if (mode == DEACTIVATE_STALLED) {
+                toFollower(this, reason);
             }
         }
     }
