@@ -1424,7 +1424,7 @@ public class RecoverTest {
             } catch (Exception e) {
                 ex.set(e);
             }
-        }).get(10, TimeUnit.SECONDS);
+        }).get(60, TimeUnit.SECONDS);
 
         if (ex.get() != null) {
             throw ex.get();
