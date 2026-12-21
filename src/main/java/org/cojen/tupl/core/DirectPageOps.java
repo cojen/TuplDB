@@ -27,6 +27,8 @@ import java.lang.invoke.VarHandle;
 
 import java.nio.ByteOrder;
 
+import java.util.Objects;
+
 import static org.cojen.tupl.core.DirectMemory.ALL;
 
 /**
@@ -91,70 +93,70 @@ class DirectPageOps {
     }
 
     static byte p_byteGet(long pageAddr, int index) {
-        if (CHECK_BOUNDS && Long.compareUnsigned(index, CHECKED_PAGE_SIZE) >= 0) {
+        if (CHECK_BOUNDS && Integer.compareUnsigned(index, CHECKED_PAGE_SIZE) >= 0) {
             throw new ArrayIndexOutOfBoundsException(index);
         }
         return (byte) BYTE_H.get(pageAddr + index);
     }
 
     static void p_bytePut(long pageAddr, int index, byte v) {
-        if (CHECK_BOUNDS && Long.compareUnsigned(index, CHECKED_PAGE_SIZE) >= 0) {
+        if (CHECK_BOUNDS && Integer.compareUnsigned(index, CHECKED_PAGE_SIZE) >= 0) {
             throw new ArrayIndexOutOfBoundsException(index);
         }
         BYTE_H.set(pageAddr + index, v);
     }
 
     static int p_ushortGetLE(long pageAddr, int index) {
-        if (CHECK_BOUNDS && (index < 0 || index + 2 > CHECKED_PAGE_SIZE)) {
+        if (CHECK_BOUNDS && Integer.compareUnsigned(index, CHECKED_PAGE_SIZE - 2) > 0) {
             throw new ArrayIndexOutOfBoundsException(index);
         }
         return (char) CHAR_LE_H.get(pageAddr + index);
     }
 
     static void p_shortPutLE(long pageAddr, int index, int v) {
-        if (CHECK_BOUNDS && (index < 0 || index + 2 > CHECKED_PAGE_SIZE)) {
+        if (CHECK_BOUNDS && Integer.compareUnsigned(index, CHECKED_PAGE_SIZE - 2) > 0) {
             throw new ArrayIndexOutOfBoundsException(index);
         }
         CHAR_LE_H.set(pageAddr + index, (char) v);
     }
 
     static int p_intGetLE(long pageAddr, int index) {
-        if (CHECK_BOUNDS && (index < 0 || index + 4 > CHECKED_PAGE_SIZE)) {
+        if (CHECK_BOUNDS && Integer.compareUnsigned(index, CHECKED_PAGE_SIZE - 4) > 0) {
             throw new ArrayIndexOutOfBoundsException(index);
         }
         return (int) INT_LE_H.get(pageAddr + index);
     }
 
     static void p_intPutLE(long pageAddr, int index, int v) {
-        if (CHECK_BOUNDS && (index < 0 || index + 4 > CHECKED_PAGE_SIZE)) {
+        if (CHECK_BOUNDS && Integer.compareUnsigned(index, CHECKED_PAGE_SIZE - 4) > 0) {
             throw new ArrayIndexOutOfBoundsException(index);
         }
         INT_LE_H.set(pageAddr + index, v);
     }
 
     static long p_longGetLE(long pageAddr, int index) {
-        if (CHECK_BOUNDS && (index < 0 || index + 8 > CHECKED_PAGE_SIZE)) {
+        if (CHECK_BOUNDS && Integer.compareUnsigned(index, CHECKED_PAGE_SIZE - 8) > 0) {
             throw new ArrayIndexOutOfBoundsException(index);
         }
         return (long) LONG_LE_H.get(pageAddr + index);
     }
 
     static void p_longPutLE(long pageAddr, int index, long v) {
-        if (CHECK_BOUNDS && (index < 0 || index + 8 > CHECKED_PAGE_SIZE)) {
+        if (CHECK_BOUNDS && Integer.compareUnsigned(index, CHECKED_PAGE_SIZE - 8) > 0) {
             throw new ArrayIndexOutOfBoundsException(index);
         }
         LONG_LE_H.set(pageAddr + index, v);
     }
 
     static long p_longGetBE(long pageAddr, int index) {
-        if (CHECK_BOUNDS && (index < 0 || index + 8 > CHECKED_PAGE_SIZE)) {
+        if (CHECK_BOUNDS && Integer.compareUnsigned(index, CHECKED_PAGE_SIZE - 8) > 0) {
             throw new ArrayIndexOutOfBoundsException(index);
         }
         return (long) LONG_BE_H.get(pageAddr + index);
     }
 
     static void p_longPutBE(long pageAddr, int index, long v) {
-        if (CHECK_BOUNDS && (index < 0 || index + 8 > CHECKED_PAGE_SIZE)) {
+        if (CHECK_BOUNDS && Integer.compareUnsigned(index, CHECKED_PAGE_SIZE - 8) > 0) {
             throw new ArrayIndexOutOfBoundsException(index);
         }
         LONG_BE_H.set(pageAddr + index, v);
@@ -164,12 +166,7 @@ class DirectPageOps {
         int len = toIndex - fromIndex;
         if (len > 0) {
             if (CHECK_BOUNDS) {
-                if (Long.compareUnsigned(fromIndex, CHECKED_PAGE_SIZE) >= 0) {
-                    throw new ArrayIndexOutOfBoundsException(fromIndex);
-                }
-                if (Long.compareUnsigned(toIndex, CHECKED_PAGE_SIZE) > 0) {
-                    throw new ArrayIndexOutOfBoundsException(toIndex);
-                }
+                Objects.checkFromIndexSize(fromIndex, len, CHECKED_PAGE_SIZE);
             }
             MemorySegment.ofAddress(pageAddr + fromIndex).reinterpret(len).fill((byte) 0);
         }
@@ -177,45 +174,24 @@ class DirectPageOps {
 
     static void p_copy(byte[] src, int srcStart, long dstPageAddr, long dstStart, int len) {
         if (CHECK_BOUNDS) {
-            if (len < 0) {
-                throw new IndexOutOfBoundsException("len: " + len);
-            }
-            if (srcStart < 0 || srcStart + len > src.length) {
-                throw new IndexOutOfBoundsException("src: " + srcStart + ", " + len);
-            }
-            if (dstStart < 0 || dstStart + len > CHECKED_PAGE_SIZE) {
-                throw new IndexOutOfBoundsException("dst: " + dstStart + ", " + len);
-            }
+            Objects.checkFromIndexSize(srcStart, len, CHECKED_PAGE_SIZE);
+            Objects.checkFromIndexSize(dstStart, len, CHECKED_PAGE_SIZE);
         }
         MemorySegment.copy(src, srcStart, ALL, ValueLayout.JAVA_BYTE, dstPageAddr + dstStart, len);
     }
 
     static void p_copy(long srcPageAddr, long srcStart, byte[] dst, int dstStart, int len) {
         if (CHECK_BOUNDS) {
-            if (len < 0) {
-                throw new IndexOutOfBoundsException("len: " + len);
-            }
-            if (srcStart < 0 || srcStart + len > CHECKED_PAGE_SIZE) {
-                throw new IndexOutOfBoundsException("src: " + srcStart + ", " + len);
-            }
-            if (dstStart < 0 || dstStart + len > dst.length) {
-                throw new IndexOutOfBoundsException("dst: " + dstStart + ", " + len);
-            }
+            Objects.checkFromIndexSize(srcStart, len, CHECKED_PAGE_SIZE);
+            Objects.checkFromIndexSize(dstStart, len, CHECKED_PAGE_SIZE);
         }
         MemorySegment.copy(ALL, ValueLayout.JAVA_BYTE, srcPageAddr + srcStart, dst, dstStart, len);
     }
 
     static void p_copy(long srcPageAddr, int srcStart, long dstPageAddr, long dstStart, long len) {
         if (CHECK_BOUNDS) {
-            if (len < 0) {
-                throw new IndexOutOfBoundsException("len: " + len);
-            }
-            if (srcStart < 0 || srcStart + len > CHECKED_PAGE_SIZE) {
-                throw new IndexOutOfBoundsException("src: " + srcStart + ", " + len);
-            }
-            if (dstStart < 0 || dstStart + len > CHECKED_PAGE_SIZE) {
-                throw new IndexOutOfBoundsException("dst: " + dstStart + ", " + len);
-            }
+            Objects.checkFromIndexSize(srcStart, len, CHECKED_PAGE_SIZE);
+            Objects.checkFromIndexSize(dstStart, len, CHECKED_PAGE_SIZE);
         }
         MemorySegment.copy(ALL, srcPageAddr + srcStart, ALL, dstPageAddr + dstStart, len);
     }
