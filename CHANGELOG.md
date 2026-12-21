@@ -5,6 +5,7 @@ v1.9.3
 ------
 * Various replication layer fixes, mostly related to exception handling cleanup.
 * Added an available pages stat.
+* Allow the checkedPageSize system property to work with the generated direct page ops.
 
 v1.9.2 (2026-12-10)
 ------
