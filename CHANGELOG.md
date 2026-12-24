@@ -1,7 +1,7 @@
 Changelog
 =========
 
-v1.9.3
+v1.9.3 (2026-12-24)
 ------
 * Various replication layer fixes, mostly related to exception handling cleanup.
 * Added an available pages stat.
